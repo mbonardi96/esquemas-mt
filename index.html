@@ -804,7 +804,7 @@ html.night #revCuerpo .ojo { background:#3a2d0c; color:#f3c969; }
 <body class="sin-datos">
 <div id="viejo" hidden>Este iPhone tiene un iOS muy viejo para Esquemas MT. Hace falta iOS 16.4 o más nuevo: se actualiza en Ajustes, General, Actualización de software.</div>
 <script>if (typeof DecompressionStream==="undefined") document.getElementById("viejo").hidden=false;</script>
-<div id="carga"><svg viewBox="28 20 88 88" aria-hidden="true"><path fill="#fff" d="M31,24h10v80h-10z M41,39h27v10h-27z M41,79h27v10h-27z M74,68h36v32h-36z"/><path fill="#f5b81c" d="M94,26l18,18l-18,18l-18,-18z"/><path fill="#0f2547" d="M92,75l12,20h-24z"/></svg><h1>Esquemas MT</h1><p>Versión 1.6</p><p class="firma">Hecha por <b>mbonardi</b></p></div>
+<div id="carga"><svg viewBox="28 20 88 88" aria-hidden="true"><path fill="#fff" d="M31,24h10v80h-10z M41,39h27v10h-27z M41,79h27v10h-27z M74,68h36v32h-36z"/><path fill="#f5b81c" d="M94,26l18,18l-18,18l-18,-18z"/><path fill="#0f2547" d="M92,75l12,20h-24z"/></svg><h1>Esquemas MT</h1><p>Versión 1.7</p><p class="firma">Hecha por <b>mbonardi</b></p></div>
 <aside class="lado">
     <div class="cabeza">
         <div class="fila">
@@ -816,7 +816,7 @@ html.night #revCuerpo .ojo { background:#3a2d0c; color:#f3c969; }
                 <button type="button" id="btnTema">🌙 Modo noche</button>
                 <div id="callesMenu" hidden></div>
                 <button type="button" id="btnCalles">⬇️ Guardar todas las calles (con wifi)</button>
-                <div id="version">Versión 1.6 · Hecha por mbonardi</div>
+                <div id="version">Versión 1.7 · Hecha por mbonardi</div>
             </div>
         </div>
         <div class="fila" id="filaSe">
@@ -924,6 +924,19 @@ function cajaDe(p) {
     for (let i=0;i+1<p.length;i+=2) { a=Math.min(a,p[i]); c=Math.max(c,p[i]); b=Math.min(b,p[i+1]); d=Math.max(d,p[i+1]); }
     return [a,b,c,d];
 }
+function ternasDe(it) {
+    if (!Array.isArray(it.dobleTerna)) return null;
+    const p=it.pts, r=[];
+    it.dobleTerna.forEach(q=>{
+        const l=(q.tramos||[]).map(([a,b])=>{
+            const s=[], punto=(i,k)=>s.push(...aMercator(p[i]+(p[i+2]-p[i])*k,p[i+1]+(p[i+3]-p[i+1])*k)); let va=0;
+            for (let i=0;i+3<p.length;i+=2) { const L=Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]), x=Math.max(0,a-va), y=Math.min(L,b-va); if (L && y>x) { if (!s.length) punto(i,x/L); punto(i,y/L); } va+=L; }
+            return s;
+        }).filter(s=>s.length>=4);
+        if (l.length) r.push({ con:String(q.con||""), m:Number(q.m)||0, l });
+    });
+    return r.length ? r : null;
+}
 const unirCajas=l=>l.reduce((c,b)=>[Math.min(c[0],b[0]),Math.min(c[1],b[1]),Math.max(c[2],b[2]),Math.max(c[3],b[3])],[Infinity,Infinity,-Infinity,-Infinity]);
 
 function crear(items, ayuda) {
@@ -950,6 +963,7 @@ function crear(items, ayuda) {
     m.cabeceras=nodos.filter(n=>n.tipo==="cabecera" && n.al);
     m.salidas=new Set(m.cabeceras.map(n=>n.al));
     repartirAlimentadores(m,ayuda);
+    nodos.forEach(n=>{ if (n.abierto) n.division=divisionDe(m,n); });
     m.caja=unirCajas(nodos.filter(n=>n.caja).map(n=>n.caja));
     return m;
 }
@@ -958,7 +972,7 @@ function ponerItem(it, por, poner, unir, ayuda) {
     const n={ id, cl, it, al:"", abierto:MANIOBRA.has(cl) && e!=null && Number(e)===0, t:"", t2:"", tipo:"paso" };
     if (enMapa(it.pts)) { n.p=[]; for (let i=0;i+1<it.pts.length;i+=2) n.p.push(...aMercator(it.pts[i],it.pts[i+1])); }
     const nom=String(it.name||atr(it,551)||atr(it,1250)||"").trim(), m=it.master;
-    if (n.p && n.p.length>2) n.tipo="cable";
+    if (n.p && n.p.length>2) { n.tipo="cable"; n.dt=ternasDe(it); }
     else if (cl===1224) { n.tipo="cabecera"; n.al=atr(it,608); n.t=n.al||"Salida"; }
     else if (nom && MANIOBRA.has(cl)) { n.tipo="equipo"; n.t=nom; n.interno=!n.p; }
     poner(n);
@@ -982,6 +996,12 @@ function repartirAlimentadores(m, ayuda) {
         }));
         frente=sig;
     }
+}
+
+function divisionDe(m, n) {
+    const l=new Set(n.al?[n.al]:[]);
+    (m.v.get(n.id)||[]).forEach(b=>{ const x=m.por.get(b); if (x) { if (x.al) l.add(x.al); } else m.v.get(b).forEach(c=>{ const y=m.por.get(c); if (y && y.al) l.add(y.al); }); });
+    return l.size>1 ? [...l].sort() : n.it.div ? [] : null;
 }
 
 const esDestino=n=>n && (n.tipo==="ct"||n.tipo==="equipo"||n.tipo==="cabecera");
@@ -1021,7 +1041,7 @@ function hastaCabecera(m, ini) {
                     if (!x) continue;
                     if (x.tipo==="cable") traza.add(id);
                     else if (x.tipo==="equipo" && !x.interno) equipos.push(x);
-                    if (x.abierto && x!==ini) abiertos.push(x);
+                    if (x.division && x!==ini) abiertos.push(x);
                 }
                 return { traza, cabecera:n, equipos, abiertos };
             }
@@ -1107,6 +1127,19 @@ function unirPedazos(data) {
         return r;
     });
 }
+const TRAFO_INTERNO=1293, interno=i=>i.cp && i.class===TRAFO_INTERNO;
+function unirAereos(items) {
+    const centros=new Map(); let n=0;
+    items.forEach(i=>{ if (i.class===1456 && i.name) { if (!centros.has(i.name)) centros.set(i.name,[]); centros.get(i.name).push(i); } });
+    if (centros.size) items.forEach(i=>{
+        const m=i.pts.length===2 && COPIA_MANIOBRA.has(i.class) && /^(.+)-\d+$/.exec(i.name||"");
+        let mejor=null, dm=60;
+        (m && centros.get(m[1])||[]).forEach(c=>{ const d=Math.hypot(c.pts[0]-i.pts[0],c.pts[1]-i.pts[1]); if (d<dm) { dm=d; mejor=c; } });
+        if (!mejor || (i.tp||[]).some(t=>String(t.id_to)===String(mejor.id)) || (mejor.tp||[]).some(t=>String(t.id_to)===String(i.id))) return;
+        i.tp=(i.tp||[]).concat({ id_to:mejor.id }); n++;
+    });
+    return n;
+}
 function parseCopiaCromo(text) {
     text=String(text||"");
     const data=unirPedazos(valorCopia(text,"DATA").filter(o=>o && o.id!=null && o.class!=null));
@@ -1121,6 +1154,7 @@ function parseCopiaCromo(text) {
     const items=[], porId=new Map(), vertices=new Map(), marcos=[], porSe=new Map();
     data.forEach(o=>{
         const cls=Number(o.class);
+        if (cls===TRAFO_INTERNO) return;
         let crudo=[];
         if (typeof o.points==="string") {
             o.points.trim().split(/\s+/).forEach(p=>{ const c=p.split(",").map(Number); if (isFinite(c[0])&&isFinite(c[1])) crudo.push(c); });
@@ -1205,6 +1239,7 @@ function parseCopiaCromo(text) {
         unir(mejor,it);
         if (it.al && !mejor.al) { mejor.al=it.al; mejor.at.push({id:1265,value:it.al}); }
     });
+    unirAereos(items);
     const cap=metaCaptura(text);
     const top=cap && cap.codigo ? [cap.codigo] : [...porSe.entries()].sort((a,b)=>b[1]-a[1])[0];
     const marco=marcos.find(m=>top && m.cod===top[0]) || marcos[0] || {cod:top?top[0]:"",nom:""};
@@ -1294,7 +1329,7 @@ const tieneCt=it=>esCt(it) || it.class===1456;
 function revisarUnifilar(items) {
     const por=new Map(items.map(i=>[String(i.id),i])), v=vecindad(items), llega=new Set();
     const grupos=new Map();
-    items.forEach(it=>{ if (it.class===1315 && it.al) { if (!grupos.has(it.al)) grupos.set(it.al,[]); grupos.get(it.al).push(String(it.id)); } });
+    items.forEach(it=>{ if ((it.class===1315 || it.class===1316 && !it.ct) && it.al) { if (!grupos.has(it.al)) grupos.set(it.al,[]); grupos.get(it.al).push(String(it.id)); } });
     grupos.forEach((ini,al)=>{
         const visto=new Set(ini), cola=[...ini];
         while (cola.length) (v.get(cola.pop())||[]).forEach(b=>{
@@ -1457,7 +1492,7 @@ function cruzar(partes) {
 }
 
 const FORMATO="topologia-edenor", VERSION=2;
-function* trozosArchivo(registros, tipo, cuando) {
+function* trozosArchivo(registros, tipo, cuando, extra) {
     const ses=new Map();
     registros.forEach(r=>{
         if (!ses.has(r.se)) ses.set(r.se,{ se:r.se, codigo:r.codigo||"" });
@@ -1465,7 +1500,7 @@ function* trozosArchivo(registros, tipo, cuando) {
         if (!s.codigo && r.codigo) s.codigo=r.codigo;
         s[r.tipo]={ fecha:r.fecha, guardado:r.guardado, n:r.items.length, captura:r.captura||null, bajas:r.bajas||[] };
     });
-    yield JSON.stringify({ formato:FORMATO, version:VERSION, tipo, generado:cuando, subestaciones:[...ses.values()], items:[] }).slice(0,-2);
+    yield JSON.stringify(Object.assign({ formato:FORMATO, version:VERSION, tipo, generado:cuando, subestaciones:[...ses.values()] },extra,{ items:[] })).slice(0,-2);
     let coma="";
     for (const r of registros) {
         const vistos=new Set();
@@ -1479,7 +1514,7 @@ function* trozosArchivo(registros, tipo, cuando) {
     yield "]}";
 }
 
-const api={ esCopiaCromo, parseCopiaCromo, metaCaptura, leerArchivo, isUniClass, sinPrefijo, revisarUnifilar, ctsDe, comparar, cruzar, fusionar, idBase, trozosArchivo, esCt, rotulo };
+const api={ esCopiaCromo, parseCopiaCromo, metaCaptura, interno, unirAereos, leerArchivo, isUniClass, sinPrefijo, revisarUnifilar, ctsDe, comparar, cruzar, fusionar, idBase, trozosArchivo, esCt, rotulo };
 if (typeof module!=="undefined" && module.exports) module.exports=api; else raiz.Nucleo=api;
 })(typeof self!=="undefined"?self:this);
 </script>
@@ -1555,6 +1590,42 @@ if (typeof module!=="undefined" && module.exports) module.exports=api; else raiz
 })(typeof self!=="undefined"?self:globalThis);
 </script>
 <script>
+(function (raiz) {
+"use strict";
+const LIN=new Set([1089,1090,1091,1092]), AER=new Set([1089,1090]), POSTE=new Set([408,422,423,409,442,444]), LLAVE=new Set([395,396,397,398,399,400]), CAB=1224, VERSION=1;
+const atr=(o,id)=>{ const a=(o&&o.at||[]).find(x=>x.id===id); return a&&a.value!=null?String(a.value):""; }, cables=d=>d.filter(o=>LIN.has(o.class)&&(o.pts||[]).length>=4);
+function alimentadores(d) {
+    const por=new Map(d.map(o=>[o.id,o])), lin=cables(d), cab=d.filter(o=>o.class===CAB), cabs=new Set(cab.map(o=>o.id)), barra=new Set(cab.flatMap(o=>o.tp.filter(t=>!LIN.has(t.class)).map(t=>t.id_to)));
+    const K=(x,y)=>"@"+x.toFixed(1)+","+y.toFixed(1), fin=(o,k)=>k?K(o.pts[o.pts.length-2],o.pts[o.pts.length-1]):K(o.pts[0],o.pts[1]), cerrada=o=>!LLAVE.has(o.class)||String(o.str==null?15:o.str)!=="0";
+    const ady=new Map(), une=(a,b)=>{ [[a,b],[b,a]].forEach(([x,y])=>{ if (!ady.has(x)) ady.set(x,new Set()); ady.get(x).add(y); }); };
+    lin.forEach(o=>{ une(o.id,fin(o,0)); une(o.id,fin(o,1)); });
+    d.forEach(o=>{ if (POSTE.has(o.class)||cabs.has(o.id)||barra.has(o.id)||o.class===628||o.class===1233||!LIN.has(o.class)&&!cerrada(o)) return; (o.tp||[]).forEach(t=>{ const q=por.get(t.id_to); if (!q||POSTE.has(q.class)||cabs.has(q.id)||barra.has(q.id)||!cerrada(q)) return; une(o.id,q.id); }); });
+    const al=new Map(), cola=[]; cab.forEach(o=>{ const n=atr(o,608); o.tp.forEach(t=>{ if (n&&LIN.has(t.class)&&!al.has(t.id_to)) { al.set(t.id_to,n); cola.push(t.id_to); } }); }); for (const x of cola) (ady.get(x)||[]).forEach(y=>{ if (!al.has(y)) { al.set(y,al.get(x)); cola.push(y); } });
+    return al;
+}
+function detectar(lin, al) {
+    const S=[], G=new Map(), dt=new Map(); lin.forEach(o=>{ if (!AER.has(o.class)) return; const p=o.pts; let va=0; for (let i=0;i+3<p.length;i+=2) { const L=Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]), de=va; va+=L; if (L<=8) continue; const k=S.length; S.push([o,p[i],p[i+1],p[i+2],p[i+3],L,de]); const n=Math.floor(L/20)+1, c=new Set(); for (let j=0;j<=n;j++) c.add(Math.floor((p[i]+(p[i+2]-p[i])*j/n)/40)+","+Math.floor((p[i+1]+(p[i+3]-p[i+1])*j/n)/40)); c.forEach(q=>{ if (!G.has(q)) G.set(q,[]); G.get(q).push(k); }); } });
+    const poste=new Map(lin.map(o=>[o.id,new Set((o.tp||[]).filter(t=>POSTE.has(t.class)).map(t=>t.id_to))])), visto=new Set();
+    G.forEach((l,c)=>{ const [cx,cy]=c.split(",").map(Number), cerca=[]; for (let a=-1;a<=1;a++) for (let b=-1;b<=1;b++) cerca.push(...(G.get((cx+a)+","+(cy+b))||[]));
+        l.forEach(a=>cerca.forEach(b=>{ if (b<=a) return; const q=a*1e6+b; if (visto.has(q)) return; visto.add(q); const A=S[a], B=S[b]; if (A[0]===B[0]) return;
+            const ux=(A[3]-A[1])/A[5], uy=(A[4]-A[2])/A[5], vx=(B[3]-B[1])/B[5], vy=(B[4]-B[2])/B[5]; if (Math.abs(ux*vy-uy*vx)>.06) return;
+            const P=[[B[1],B[2]],[B[3],B[4]]], m=Math.max(...P.map(([x,y])=>Math.abs((x-A[1])*uy-(y-A[2])*ux))), t=P.map(([x,y])=>(x-A[1])*ux+(y-A[2])*uy).sort((x,y)=>x-y), ov=Math.min(A[5],t[1])-Math.max(0,t[0]); if (ov<.5*Math.min(A[5],B[5])||m>15) return;
+            let com=0; poste.get(A[0].id).forEach(x=>{ if (poste.get(B[0].id).has(x)) com++; }); if (!(com>=2||com===1&&m>4.3&&m<4.9)) return;
+            [[A,B],[B,A]].forEach(([x,y])=>{ const o=al.get(y[0].id)||""; if (o&&o===al.get(x[0].id)) return; if (!dt.has(x[0].id)) dt.set(x[0].id,new Map()); const w=dt.get(x[0].id); if (!w.has(o)) w.set(o,{ m:0, t:[] });
+                const wx=(x[3]-x[1])/x[5], wy=(x[4]-x[2])/x[5], u=[[y[1],y[2]],[y[3],y[4]]].map(([e,f])=>(e-x[1])*wx+(f-x[2])*wy).sort((e,f)=>e-f), z=w.get(o); z.m+=ov; z.t.push([x[6]+Math.max(0,u[0]),x[6]+Math.min(x[5],u[1])]); }); })); });
+    dt.forEach(w=>w.forEach(z=>{ z.m=Math.round(z.m); const l=z.t.sort((a,b)=>a[0]-b[0]), r=[]; l.forEach(([a,b])=>{ const u=r[r.length-1]; if (u&&a<=u[1]+2) u[1]=Math.max(u[1],b); else r.push([a,b]); }); z.t=r.map(q=>q.map(Math.round)); }));
+    return dt;
+}
+function calcular(partesGeo) { const por=new Map(); partesGeo.forEach(p=>p.items.forEach(o=>por.set(o.id,o))); const d=[...por.values()], dt=detectar(cables(d),alimentadores(d)); return { partes:partesGeo.map(p=>({ ...p, items:poner(p.items,dt) })), encabezado:encabezado(partesGeo) }; }
+const poner=(items,dt)=>items.map(o=>{ const w=dt.get(o.id); if (!w&&!o.dobleTerna) return o; const q={ ...o }; delete q.dobleTerna; if (w) q.dobleTerna=[...w].map(([con,z])=>({ con, m:z.m, tramos:z.t })); return q; });
+const deParte=p=>String(p.guardado||p.fecha||"");
+const encabezado=partesGeo=>({ version:VERSION, mapas:Object.fromEntries(partesGeo.map(p=>[p.se,deParte(p)])) });
+const sirve=(e,partesGeo)=>!!e&&e.version===VERSION&&!!e.mapas&&partesGeo.length>0&&partesGeo.every(p=>e.mapas[p.se]===deParte(p))&&Object.keys(e.mapas).length===partesGeo.length;
+const leer=lin=>new Map(lin.filter(o=>Array.isArray(o.dobleTerna)&&o.dobleTerna.length).map(o=>[o.id,new Map(o.dobleTerna.map(q=>[String(q.con||""),{ m:+q.m||0, t:q.tramos||[] }]))]));
+const api={ VERSION, alimentadores, detectar, calcular, poner, encabezado, sirve, leer }; if (typeof module!=="undefined"&&module.exports) module.exports=api; else raiz.DobleTerna=api;
+})(typeof self!=="undefined"?self:globalThis);
+</script>
+<script>
 const SIMBOLOS=CATALOGO.simbolos;
 const LETRA="px system-ui,-apple-system,'Segoe UI',Roboto,sans-serif";
 const CLS_SUBT=new Set([1385,1091,1092]), CLS_33KV=new Set([1090,1092]);
@@ -1624,8 +1695,8 @@ function vecinosDe(items) {
 }
 
 function fichaUni(se, items, fecha) {
-    const hits=[], vistos=new Set(), alims=new Set();
-    items.map(normalizarUni).forEach(it=>{
+    const hits=[], vistos=new Set(), alims=new Set(), l=items.map(normalizarUni), por=new Map(l.map(it=>[it.id,it])), v=vecinosDe(l);
+    l.forEach(it=>{
         if (it.pts.length!==2 || it.classId===1388 || esPasoUni(it)) return;
         const r=it.raw, ct=esCtUni(it)||it.classId===1330;
         if (it.classId===1315 && /^\d+$/.test(r.al||"")) alims.add(r.al);
@@ -1633,7 +1704,7 @@ function fichaUni(se, items, fecha) {
         const canon=canonKey(it.label), k=it.meta.g+"|"+canon;
         if (!canon || vistos.has(k)) return;
         vistos.add(k);
-        hits.push({ id:it.id, g:it.meta.g, canon, t:tituloUni(it), t2:r.n2||"", tipo:it.meta.t, alim:r.al||"", abierto:estadoDe(it)==="Abierto", q:canonKey([it.name,it.label,r.n2,r.dt].join(" ")) });
+        hits.push({ id:it.id, g:it.meta.g, canon, t:tituloUni(it), t2:r.n2||"", tipo:it.meta.t, alim:r.al||"", division:!!divisionUni(it,por,v), q:canonKey([it.name,it.label,r.n2,r.dt].join(" ")) });
     });
     return { key:se+"::UNI", se, tipo:"UNI", fecha, n:items.length, alims:[...alims].sort(), hits };
 }
@@ -1643,7 +1714,7 @@ function fichaGeo(se, items, fecha, fichas) {
         const g=G[n.tipo], canon=canonKey(n.t), k=g+"|"+canon;
         if (!g || !canon || vistos.has(k) || (g==="SWITCH" && /^\d{4,6}-\d+$/.test(n.t))) return;
         vistos.add(k);
-        hits.push({ id:n.id, g, canon, t:tituloGeo(n), t2:n.t2, tipo:Geo.claseDe(n.cl), alim:n.al, abierto:n.abierto, q:canonKey([n.t,n.t2,n.it.name].join(" ")) });
+        hits.push({ id:n.id, g, canon, t:tituloGeo(n), t2:n.t2, tipo:Geo.claseDe(n.cl), alim:n.al, division:!!n.division, q:canonKey([n.t,n.t2,n.it.name].join(" ")) });
     });
     return { key:se+"::GEO", se, tipo:"GEO", fecha, n:items.length, alims:[...m.salidas].sort(), hits };
 }
@@ -1778,7 +1849,7 @@ function pintarResultados(q) {
     if (!resultados.length) { caja.innerHTML='<div class="empty">'+(q?"No hay nada con “"+escHtml(el("q").value.trim())+"”.":"Sin elementos.")+"</div>"; return; }
     const TOPE=200;
     caja.innerHTML=resultados.slice(0,TOPE).map((r,i)=>`<button type="button" class="item" data-i="${i}"><span class="t">${escHtml(r.h.t)}</span>
-        <span class="s">${escHtml([r.h.tipo,r.h.abierto?"abierto":"",r.h.alim?"Alim. "+r.h.alim:"",varias?[...new Set([r.en.UNI,r.en.GEO].filter(Boolean).map(x=>x.se))].join(" y "):"",!r.en.GEO?"solo en unifilar":!r.en.UNI?"solo en mapa":""].filter(Boolean).join(" · "))}</span></button>`).join("")
+        <span class="s">${escHtml([r.h.tipo,r.h.division?"división de red":"",r.h.alim?"Alim. "+r.h.alim:"",varias?[...new Set([r.en.UNI,r.en.GEO].filter(Boolean).map(x=>x.se))].join(" y "):"",!r.en.GEO?"solo en unifilar":!r.en.UNI?"solo en mapa":""].filter(Boolean).join(" · "))}</span></button>`).join("")
         +(resultados.length>TOPE?`<div class="empty">Hay ${resultados.length} en total. Escribí algo más para achicar la lista.</div>`:"");
 }
 function irAResultado(i) {
@@ -1794,7 +1865,7 @@ function irAResultado(i) {
 
 const panelAbierto=()=>!el("panel").hidden;
 function ocultarPanel() { el("panel").hidden=true; }
-const notaAbiertos=l=>l.length ? "Para llegar hay que pasar por "+(l.length===1?"un equipo abierto: ":l.length+" equipos abiertos: ")+l.join(", ")+"." : "Todo el camino está cerrado.";
+const notaDivisiones=l=>l.length ? "El camino pasa por "+(l.length===1?"una división de red: ":l.length+" divisiones de red: ")+l.join(", ")+"." : "";
 function mostrarPanel(o) {
     const p=el("panel"), d=o.destinos||[], a=o.acciones||[];
     p.innerHTML=`<button type="button" class="cerrar" aria-label="Cerrar">✕</button><h3>${escHtml(o.titulo)}</h3>
@@ -1907,7 +1978,8 @@ async function sumarParte(p, detalle) {
     const antes=await itemsDeRef(hay.ref||hay.key), f=Nucleo.fusionar(antes,p.items,{ bajas:p.bajas });
     p.items=f.items;
     if (!detalle) return null;
-    const dif=Nucleo.comparar(antes,p.items);
+    const dif=Nucleo.comparar(antes,p.items), firmaDt=l=>JSON.stringify(l.filter(i=>i.dobleTerna).map(i=>[String(i.id),i.dobleTerna]).sort((a,b)=>a[0]<b[0]?-1:1));
+    dif.ternas=p.tipo==="GEO" && firmaDt(antes)!==firmaDt(p.items);
     if (p.tipo==="GEO") {
         const a=Nucleo.ctsDe({ tipo:"GEO", items:antes }), b=Nucleo.ctsDe(p), sumar=(k,n,l)=>{ dif[k]=l.map(x=>"CT "+x).sort().concat(dif[k]); dif[n]+=l.length; };
         sumar("altas","nAltas",[...b].filter(x=>!a.has(x))); sumar("bajas","nBajas",[...a].filter(x=>!b.has(x)));
@@ -1935,6 +2007,7 @@ async function leerArmado(f, c) {
     const { corriente }=await Esq.abrir(await f.stream(),avance);
     for await (const x of leerPorPedazos(corriente)) {
         if (x.cabeza) {
+            c.ternas=DobleTerna.sirve(x.cabeza.dobleTerna,(x.cabeza.subestaciones||[]).filter(s=>s.GEO).map(s=>({ se:s.se, guardado:s.GEO.guardado||x.cabeza.generado })));
             c.completo=x.cabeza.tipo!=="actualizacion";
             info=new Map((x.cabeza.subestaciones||[]).map(s=>[s.se,s]));
             if (c.completo && indice.length) {
@@ -1958,6 +2031,7 @@ async function leerArmado(f, c) {
             abierta={ se:it._se, tipo:it._tipo, key, fecha, version, captura:parte.captura, bajas:parte.bajas||[], items:[] };
         }
         delete it._se; delete it._tipo;
+        if (!c.ternas) delete it.dobleTerna; // calculada con otros mapas: puede estar vieja
         abierta.items.push(it);
     }
     await cerrarParte();
@@ -1972,10 +2046,10 @@ function revisar(cambios) {
     const lista=(t,l,mas)=>l.length||mas ? `<p><b>${t}</b><br>${escHtml(l.slice(0,30).join(", "))}${l.length>30?` y ${l.length-30} más`:""}${mas>0?`${l.length?"<br>":""}<span class="suave">${mas} ${mas===1?"tramo o elemento sin nombre":"tramos o elementos sin nombre"}</span>`:""}</p>` : "";
     const dia=x=>x?new Date(x).toLocaleString("es-AR",{ day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit", hourCycle:"h23" }):"sin fecha";
     cuerpo.innerHTML=cambios.map(x=>{
-            const k=x.dif, igual=k && !k.nAltas && !k.nBajas && !k.estados.length;
+            const k=x.dif, igual=k && !k.nAltas && !k.nBajas && !k.estados.length && !k.ternas;
             return `<details ${cambios.length<3?"open":""}><summary>${escHtml(x.se)}: ${VISTA_DE[x.tipo]}<span class="suave">${dia(x.fecha)}</span></summary>`
                 +x.revisar.map(t=>`<p class="ojo">${escHtml(t)}</p>`).join("")
-                +(!k ? `<p>Es nuevo: no estaba cargado. Trae ${x.n} elementos.</p>` : `<p class="suave">Actualiza el del ${dia(x.hay.fecha)}.${x.quedan?` Se conservan ${x.quedan} elementos que este archivo no trae.`:""}</p>`+(igual ? "<p>No hay diferencias.</p>" : lista("Cambiaron de estado",k.estados,0)+lista("Nuevos",k.altas,k.nAltas-k.altas.length)+lista("Ya no están",k.bajas,k.nBajas-k.bajas.length)))
+                +(!k ? `<p>Es nuevo: no estaba cargado. Trae ${x.n} elementos.</p>` : `<p class="suave">Actualiza el del ${dia(x.hay.fecha)}.${x.quedan?` Se conservan ${x.quedan} elementos que este archivo no trae.`:""}</p>`+(igual ? "<p>No hay diferencias.</p>" : lista("Equipos actualizados",k.estados.map(t=>t.replace(/: (abierto|cerrado)$/,"")),0)+lista("Nuevos",k.altas,k.nAltas-k.altas.length)+lista("Ya no están",k.bajas,k.nBajas-k.bajas.length)+(k.ternas?"<p>Se actualiza la doble terna en el mapa.</p>":"")))
                 +"</details>";
     }).join("");
     cuerpo.scrollTop=0;
@@ -2127,10 +2201,17 @@ function estadoDe(it) {
     if (v==null) return "";
     return Number(v)===0 ? "Abierto" : (Number(v)===15 ? "Cerrado" : "");
 }
+function divisionUni(it, por, v) {
+    if (estadoDe(it)!=="Abierto" || esPasoUni(it)) return null;
+    const l=new Set(it.raw.al?[it.raw.al]:[]);
+    (v.get(it.id)||[]).forEach(b=>{ const x=por.get(b); if (x && x.raw.al) l.add(x.raw.al); });
+    return l.size>1 ? [...l].sort() : null;
+}
+const divisionDeUni=it=>it.division===undefined ? it.division=divisionUni(it,uniAllById,adj) : it.division;
 function graficosDe(it) {
     const raw=it.raw||it;
     let gs=(Array.isArray(raw.gs)?raw.gs:[]).map(Number);
-    if (estadoDe(it)==="Abierto") gs=gs.map(g=>GS_ABIERTO[g]||g);
+    if (divisionDeUni(it)) gs=gs.map(g=>GS_ABIERTO[g]||g);
     return gs.map(g=>SIMBOLOS[g]).filter(Boolean);
 }
 function esCtUni(it) { const c=it.classId; return c>=1271 && c<=1292; }
@@ -2226,7 +2307,7 @@ function drawUni() {
             if (gs.length) {
                 ctx.rotate(-(it.an||0)*Math.PI/180);
                 ctx.scale(s,-s);
-                if (equipo) { // tapa el cable que pasa por debajo, para que "abierto" se vea hueco
+                if (equipo) { // tapa el cable que pasa por debajo, para que la división se vea hueca
                     ctx.fillStyle=fondo; ctx.beginPath(); ctx.arc(0,0,.25,0,7); ctx.fill();
                 }
                 gs.forEach(g=>g.forEach(t=>{
@@ -2371,7 +2452,7 @@ function caminoACabecera(ini) {
                 for (let id=it.id;id!=null;id=previo.get(id)) {
                     const x=uniAllById.get(id);
                     if (typeOf(x)===2) lineIds.add(id);
-                    if (x!==ini && estadoDe(x)==="Abierto") abiertos.push(x);
+                    if (x!==ini && divisionDeUni(x)) abiertos.push(x);
                 }
                 return { lineIds, endpoints:[it], cabecera:it, abiertos };
             }
@@ -2407,12 +2488,12 @@ function showUniPanel(path, it, cable) {
     if (cab) acciones.push({ t:"⚡ A la cabecera", ir:()=>{ showUniPanel(cab, it, cable); encuadrarUni([...cab.lineIds, x.id]); drawUni(); } });
     const geo=it && buscarEnOtraVista("GEO", ...(it.raw.ct?[it.raw.ct,"TRANS"]:[it.label,it.meta.g]));
     if (geo) acciones.push({ t:"📍 Mapa", ir:()=>saltarA(geo) });
-    const destinos=path.endpoints.map(d=>({ t:tituloUni(d)+(estadoDe(d)==="Abierto"?" · abierto":""), ir:()=>panToUniItem(d) }));
+    const destinos=path.endpoints.map(d=>({ t:tituloUni(d)+(divisionDeUni(d)?" · división de red":""), ir:()=>panToUniItem(d) }));
     if (it && !path.cabecera && !esPasoUni(it)) enOtrasSe(it).forEach(o=>destinos.push({ t:"↗ Sigue en "+o.se+(o.alim?" · Alim. "+o.alim:""), ir:()=>saltarA(o) }));
     mostrarPanel({
         titulo:it?tituloUni(it):(cable.classId===1357?tituloUni(cable):cable.meta.t),
-        sub:[it&&it.meta.t, it&&estadoDe(it), al&&x.classId!==1315&&"Alim. "+al].filter(Boolean).join(" · "),
-        nota:path.cabecera ? notaAbiertos(path.abiertos.map(tituloUni)) : (path.corta && destinos.length<2 ? "Hay un cable que sigue fuera de lo cargado." : (destinos.length?"":"No se encontró ningún equipo en la otra punta.")),
+        sub:[it&&it.meta.t, al&&x.classId!==1315&&"Alim. "+al].filter(Boolean).join(" · "),
+        nota:[it&&divisionDeUni(it)?"División de red entre los alimentadores "+divisionDeUni(it).join(" y ")+".":"", path.cabecera ? notaDivisiones(path.abiertos.map(tituloUni)) : (path.corta && destinos.length<2 ? "Hay un cable que sigue fuera de lo cargado." : (destinos.length?"":"No se encontró ningún equipo en la otra punta."))].filter(Boolean).join(" "),
         rotulo:path.cabecera?"Llega a":"", destinos, acciones, cerrar:soltarUni
     });
     drawUni();
@@ -2711,7 +2792,7 @@ const CapaCalles=L.GridLayer.extend({
 });
 
 const MEDIO_MUNDO=20037508.342789244;
-const COLOR_AEREA="#15803d", COLOR_SUBT="#1d4ed8", COLOR_33="#a21caf", COLOR_ABIERTO="#16a34a";
+const COLOR_AEREA="#15803d", COLOR_SUBT="#1d4ed8", COLOR_33="#a21caf", COLOR_DIVISION="#16a34a", COLOR_TERNA="#06b6d4";
 let map=null, capa=null, geoM=null, geoSel=null, geoPath=null;
 
 const CapaRed=L.Layer.extend({
@@ -2791,6 +2872,8 @@ function dibujarRed(ctx, W, H) {
     const ancho=z>=16?3:(z>=14?2.4:1.8);
     ctx.globalAlpha=.3;
     linea(cables.filter(apagado), noche?"#94a3b8":"#475569", 1.4);
+    const ternas=propios.filter(n=>n.dt);
+    if (ternas.length) { ctx.globalAlpha=noche?.5:.42; ctx.lineCap="butt"; linea(ternas.flatMap(n=>n.dt.flatMap(q=>q.l.map(p=>({ p })))), COLOR_TERNA, ancho+(z>=16?13:z>=14?9:6)); ctx.lineCap="round"; }
     ctx.globalAlpha=.85;
     linea(propios, fondo, ancho+2.4);
     ctx.globalAlpha=1;
@@ -2824,7 +2907,7 @@ function dibujarRed(ctx, W, H) {
         if (n.tipo==="ct") { ctx.fillStyle=fondo; gs.slice(0,1).forEach(g=>(SIMBOLOS[g]||[]).forEach(t=>ctx.fill(pathDe(t[0])))); }
         pintarSimbolo(ctx,gs,tinta,1.1/s);
         ctx.restore();
-        if (n.abierto) { ctx.beginPath(); ctx.arc(x,y,Math.min(r,16)+3,0,7); ctx.strokeStyle=COLOR_ABIERTO; ctx.lineWidth=2.5; ctx.stroke(); }
+        if (n.division) { ctx.beginPath(); ctx.arc(x,y,Math.min(r,16)+3,0,7); ctx.strokeStyle=COLOR_DIVISION; ctx.lineWidth=2.5; ctx.stroke(); }
         if (sel || destino) { ctx.beginPath(); ctx.arc(x,y,Math.max(15,Math.min(r,40)+6),0,7); ctx.strokeStyle=marca; ctx.lineWidth=sel?4:2.5; ctx.stroke(); }
         ctx.globalAlpha=1;
         if (n.t && nombrable(n) && (sel || destino || !apagado(n) || n.tipo==="se")) rotulos.push({ n,x,y,r:Math.min(r,30), prio:sel?0:destino?1:({se:2,ct:3,cabecera:4,equipo:5})[n.tipo] });
@@ -2835,8 +2918,30 @@ function dibujarRed(ctx, W, H) {
         ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.fillStyle=fondo; ctx.fill();
         ctx.setLineDash([3,3]); ctx.strokeStyle=n===geoSel?marca:"#b45309"; ctx.lineWidth=n===geoSel?3:2; ctx.stroke(); ctx.setLineDash([]);
     });
-    rotularMapa(ctx, rotulos.filter(o=>o.prio<3 || (o.prio===3?z>=14:z>=15)), {tinta,fondo,colorCt,z});
+    const puestos=rotularMapa(ctx, rotulos.filter(o=>o.prio<3 || (o.prio===3?z>=14:z>=15)), {tinta,fondo,colorCt,z});
+    if (z>=15) rotularTernas(ctx, ternas, puestos, {k,dx,dy,W,H,noche});
 }
+function rotularTernas(ctx, l, puestos, v) {
+    const ya=[], piezas=[];
+    l.forEach(n=>n.dt.forEach(q=>q.l.forEach(p=>{
+        for (let i=0;i+3<p.length;i+=2) {
+            const x=(p[i]+p[i+2])/2*v.k+v.dx, y=-(p[i+1]+p[i+3])/2*v.k+v.dy;
+            if (x>20 && y>20 && x<v.W-20 && y<v.H-20) piezas.push({ x, y, L:Math.hypot(p[i+2]-p[i],p[i+3]-p[i+1]), t:alimSel || !q.con || !n.al ? "DT con "+(q.con||"otro alim.") : "DT "+[n.al,q.con].sort().join(" · ") });
+        }
+    })));
+    ctx.font="700 12"+LETRA; ctx.textBaseline="middle";
+    piezas.sort((a,b)=>b.L-a.L).forEach(o=>{
+        if (ya.some(q=>q.t===o.t && Math.hypot(q.x-o.x,q.y-o.y)<280)) return;
+        const w=ctx.measureText(o.t).width+12, h=19, p=[[o.x+14,o.y-h/2],[o.x-14-w,o.y-h/2],[o.x-w/2,o.y-14-h],[o.x-w/2,o.y+14]].find(q=>!puestos.some(b=>q[0]<b[2] && q[0]+w>b[0] && q[1]<b[3] && q[1]+h>b[1]));
+        if (!p) return;
+        ya.push(o); puestos.push([p[0]-2,p[1]-2,p[0]+w+2,p[1]+h+2]);
+        ctx.beginPath(); ctx.roundRect?ctx.roundRect(p[0],p[1],w,h,5):ctx.rect(p[0],p[1],w,h);
+        ctx.fillStyle=v.noche?"#164e63":"#cffafe"; ctx.fill(); ctx.strokeStyle=COLOR_TERNA; ctx.lineWidth=1.2; ctx.stroke();
+        ctx.fillStyle=v.noche?"#cffafe":"#155e75"; ctx.fillText(o.t,p[0]+6,p[1]+h/2+.5);
+    });
+}
+const notaTerna=n=>(n.dt||[]).map(q=>"Doble terna: comparte postes con "+(q.con?"el alimentador "+q.con:"otro alimentador, sin identificar")+", en "+q.m+" m de este cable.").join(" ");
+const notaDivision=n=>!n.division?"":n.division.length?"División de red entre los alimentadores "+n.division.join(" y ")+".":"División de red: el otro lado no está cargado.";
 function rotularMapa(ctx, l, c) {
     const puestos=[], letra=LETRA;
     l.sort((a,b)=>a.prio-b.prio);
@@ -2855,6 +2960,7 @@ function rotularMapa(ctx, l, c) {
         escribir(t,"700 "+h,p[1]+h/2);
         if (t2) escribir(t2,"500 "+(h-2),p[1]+h*1.5);
     });
+    return puestos;
 }
 
 function tocarMapa(mx, my) {
@@ -2898,7 +3004,7 @@ function elegirGeo(n, camino) {
     const cable=n.tipo==="cable";
     geoPath=camino || Geo.vecinos(geoM,n);
     const cab=camino?null:Geo.hastaCabecera(geoM,n);
-    const datos=[cable?(n.it.code||""):(n.tipo==="cabecera"?"":Geo.claseDe(n.cl)), cable||n.tipo!=="equipo"?"":(n.abierto?"Abierto":"Cerrado"), n.al && n.tipo!=="cabecera"?"Alim. "+n.al:""];
+    const datos=[cable?(n.it.code||""):(n.tipo==="cabecera"?"":Geo.claseDe(n.cl)), n.al && n.tipo!=="cabecera"?"Alim. "+n.al:""];
     const acciones=[];
     if (geoPath.traza.size) acciones.push({ t:"🔎 Recorrido", ir:()=>{ encuadrarMapa([...[...geoPath.traza].map(i=>geoM.por.get(i)),n,...geoPath.destinos]); } });
     if (cab) acciones.push({ t:"⚡ A la cabecera", ir:()=>{ elegirGeo(n,{ traza:cab.traza, destinos:[cab.cabecera], cab }); encuadrarMapa([...[...cab.traza].map(i=>geoM.por.get(i)),n,cab.cabecera]); } });
@@ -2907,8 +3013,8 @@ function elegirGeo(n, camino) {
     if (!cable) { const q=aLatLng(n.p[0],n.p[1]); acciones.push({ t:"🚗 Cómo llegar", href:"https://www.google.com/maps/dir/?api=1&destination="+q.lat.toFixed(6)+","+q.lng.toFixed(6) }); }
     mostrarPanel({
         titulo:tituloGeo(n), sub:datos.filter(Boolean).join(" · "),
-        nota:camino ? notaAbiertos(camino.cab.abiertos.map(x=>x.t||Geo.claseDe(x.cl))) : (geoPath.destinos.length?"":"No se encontró ningún equipo en la otra punta."),
-        rotulo:camino?"Llega a":"", destinos:geoPath.destinos.map(d=>({ t:tituloGeo(d)+(d.abierto?" · abierto":""), ir:()=>irAGeo(d) })), acciones,
+        nota:[notaTerna(n),notaDivision(n),camino ? notaDivisiones(camino.cab.abiertos.map(x=>x.t||Geo.claseDe(x.cl))) : (geoPath.destinos.length?"":"No se encontró ningún equipo en la otra punta.")].filter(Boolean).join(" "),
+        rotulo:camino?"Llega a":"", destinos:geoPath.destinos.map(d=>({ t:tituloGeo(d)+(d.division?" · división de red":""), ir:()=>irAGeo(d) })), acciones,
         cerrar:soltarGeo
     });
     capa.pedir();

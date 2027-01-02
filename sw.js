@@ -1,6 +1,6 @@
 // Guarda la app en el teléfono para abrirla sin señal. Los esquemas y las calles no pasan por acá.
 // La huella cambia con cada versión: así el teléfono se da cuenta de que hay una nueva.
-const CAJA="esquemas-mt-289dacd69778", PIEZAS=["./","app.webmanifest","icono-180.png","icono-512.png"];
+const CAJA="esquemas-mt-95790a974ef6", PIEZAS=["./","app.webmanifest","icono-180.png","icono-512.png"];
 self.addEventListener("install",e=>e.waitUntil((async()=>{
     const c=await caches.open(CAJA);
     await c.addAll(PIEZAS.map(p=>new Request(p,{ cache:"reload" })));
