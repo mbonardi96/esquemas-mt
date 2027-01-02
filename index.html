@@ -804,7 +804,7 @@ html.night #revCuerpo .ojo { background:#3a2d0c; color:#f3c969; }
 <body class="sin-datos">
 <div id="viejo" hidden>Este iPhone tiene un iOS muy viejo para Esquemas MT. Hace falta iOS 16.4 o más nuevo: se actualiza en Ajustes, General, Actualización de software.</div>
 <script>if (typeof DecompressionStream==="undefined") document.getElementById("viejo").hidden=false;</script>
-<div id="carga"><svg viewBox="28 20 88 88" aria-hidden="true"><path fill="#fff" d="M31,24h10v80h-10z M41,39h27v10h-27z M41,79h27v10h-27z M74,68h36v32h-36z"/><path fill="#f5b81c" d="M94,26l18,18l-18,18l-18,-18z"/><path fill="#0f2547" d="M92,75l12,20h-24z"/></svg><h1>Esquemas MT</h1><p>Versión 1.7</p><p class="firma">Hecha por <b>mbonardi</b></p></div>
+<div id="carga"><svg viewBox="28 20 88 88" aria-hidden="true"><path fill="#fff" d="M31,24h10v80h-10z M41,39h27v10h-27z M41,79h27v10h-27z M74,68h36v32h-36z"/><path fill="#f5b81c" d="M94,26l18,18l-18,18l-18,-18z"/><path fill="#0f2547" d="M92,75l12,20h-24z"/></svg><h1>Esquemas MT</h1><p>Versión 1.8</p><p class="firma">Hecha por <b>mbonardi</b></p></div>
 <aside class="lado">
     <div class="cabeza">
         <div class="fila">
@@ -816,7 +816,7 @@ html.night #revCuerpo .ojo { background:#3a2d0c; color:#f3c969; }
                 <button type="button" id="btnTema">🌙 Modo noche</button>
                 <div id="callesMenu" hidden></div>
                 <button type="button" id="btnCalles">⬇️ Guardar todas las calles (con wifi)</button>
-                <div id="version">Versión 1.7 · Hecha por mbonardi</div>
+                <div id="version">Versión 1.8 · Hecha por mbonardi</div>
             </div>
         </div>
         <div class="fila" id="filaSe">
@@ -891,7 +891,7 @@ window.CATALOGO=CATALOGO;
 const CAT=raiz.CATALOGO;
 const atr=(it,id)=>{ const a=(it.at||[]).find(x=>x && Number(x.id)===id); return a && a.value!=null ? String(a.value).trim() : ""; };
 
-const MANIOBRA=new Set([395,396,397,398,399,400,1159,1163,1167,1202,1404,1406,1421,1426,1428,1452,1455,
+const MANIOBRA=new Set([395,396,397,398,399,400,417,1159,1163,1167,1202,1404,1406,1421,1426,1428,1452,1455,
     1296,1297,1298,1299,1300,1301,1302,1303,1304,1305,1315,1316,1317,1318,1319,1320,1321,1322,1323,1324,1523,1524,2101,2102,2115,2123]);
 const SUBESTACION=628;
 const NOMBRE_CLASE={ 1089:"Línea aérea 13,2 kV", 1090:"Línea aérea 33 kV", 1091:"Cable subterráneo 13,2 kV", 1092:"Cable subterráneo 33 kV", 1356:"Línea aérea", 1385:"Cable subterráneo", 1320:"Autodesconectador", 397:"Autodesconectador", 1322:"Seccionador", 395:"Seccionador", 1315:"Interruptor", 1224:"Salida de alimentador", 1330:"Cliente en MT", 1357:"Barra" };
@@ -962,7 +962,7 @@ function crear(items, ayuda) {
     const m={ nodos, por, v, faltan:[...faltan.values()] };
     m.cabeceras=nodos.filter(n=>n.tipo==="cabecera" && n.al);
     m.salidas=new Set(m.cabeceras.map(n=>n.al));
-    repartirAlimentadores(m,ayuda);
+    repartirAlimentadores(m,ayuda,items);
     nodos.forEach(n=>{ if (n.abierto) n.division=divisionDe(m,n); });
     m.caja=unirCajas(nodos.filter(n=>n.caja).map(n=>n.caja));
     return m;
@@ -981,15 +981,17 @@ function ponerItem(it, por, poner, unir, ayuda) {
     if (!por.has(k)) poner({ id:k, cl:Number(m.class), it:m, p:aMercator(m.pts[0],m.pts[1]), al:"", abierto:false, tipo:es?"se":"ct", t, t2:es?"":ayuda.nombreCt(t) });
     if (!es) { unir(id,k); n.ctId=k; }
 }
-function repartirAlimentadores(m, ayuda) {
-    let frente=m.cabeceras.map(n=>[n.id,n.al]);
-    const duenio=new Map(frente);
+function repartirAlimentadores(m, ayuda, items) {
+    const duenio=new Map(m.cabeceras.map(n=>[n.id,n.al]));
+    const toma=(n,al)=>{ const s=n.t && ayuda.alimentador(n.tipo,n.t); return !(s && s!==al && m.salidas.has(s)); };
+    raiz.DobleTerna.alimentadores(items).forEach((al,id)=>{ const n=m.por.get(String(id)); if (n && !duenio.has(n.id) && toma(n,al)) { duenio.set(n.id,al); n.al=al; } });
+    let frente=[...duenio].filter(([id])=>!(m.por.get(id)||{}).abierto);
     while (frente.length) {
         const sig=[];
         frente.forEach(([id,al])=>(m.v.get(id)||[]).forEach(b=>{
             if (duenio.has(b)) return;
             const n=m.por.get(b);
-            if (n) { const s=n.t && ayuda.alimentador(n.tipo,n.t); if (s && s!==al && m.salidas.has(s)) return; }
+            if (n && (n.tipo==="cable" || !toma(n,al))) return;
             duenio.set(b,al);
             if (n) { n.al=al; if (n.abierto) return; }
             sig.push([b,al]);
@@ -1284,6 +1286,7 @@ function aligerar(items) {
     return items.map(it=>{
         const c=Object.assign({},it);
         delete c.hist;
+        if (c.stn!=null && c.stn!=="") c.str=c.stn; // vale el estado normal: es donde Cromo separa los alimentadores; str es el del momento
         UNUSED_FIELDS.forEach(k=>delete c[k]);
         if (c.master) { c.master=Object.assign({},c.master); delete c.master.hist; }
         return c;
@@ -1592,15 +1595,16 @@ if (typeof module!=="undefined" && module.exports) module.exports=api; else raiz
 <script>
 (function (raiz) {
 "use strict";
-const LIN=new Set([1089,1090,1091,1092]), AER=new Set([1089,1090]), POSTE=new Set([408,422,423,409,442,444]), LLAVE=new Set([395,396,397,398,399,400]), CAB=1224, VERSION=1;
+const LIN=new Set([1089,1090,1091,1092]), AER=new Set([1089,1090]), POSTE=new Set([408,422,423,409,442,444]), LLAVE=new Set([395,396,397,398,399,400,417]), CAB=1224, VERSION=1;
 const atr=(o,id)=>{ const a=(o&&o.at||[]).find(x=>x.id===id); return a&&a.value!=null?String(a.value):""; }, cables=d=>d.filter(o=>LIN.has(o.class)&&(o.pts||[]).length>=4);
 function alimentadores(d) {
     const por=new Map(d.map(o=>[o.id,o])), lin=cables(d), cab=d.filter(o=>o.class===CAB), cabs=new Set(cab.map(o=>o.id)), barra=new Set(cab.flatMap(o=>o.tp.filter(t=>!LIN.has(t.class)).map(t=>t.id_to)));
     const K=(x,y)=>"@"+x.toFixed(1)+","+y.toFixed(1), fin=(o,k)=>k?K(o.pts[o.pts.length-2],o.pts[o.pts.length-1]):K(o.pts[0],o.pts[1]), cerrada=o=>!LLAVE.has(o.class)||String(o.str==null?15:o.str)!=="0";
     const ady=new Map(), une=(a,b)=>{ [[a,b],[b,a]].forEach(([x,y])=>{ if (!ady.has(x)) ady.set(x,new Set()); ady.get(x).add(y); }); };
     lin.forEach(o=>{ une(o.id,fin(o,0)); une(o.id,fin(o,1)); });
+    lin.forEach(o=>(o.tp||[]).forEach(t=>{ if (POSTE.has(t.class)&&!por.has(t.id_to)&&t.nto!=null) une(o.id,"#"+t.id_to+"#"+t.nto); }));
     d.forEach(o=>{ if (POSTE.has(o.class)||cabs.has(o.id)||barra.has(o.id)||o.class===628||o.class===1233||!LIN.has(o.class)&&!cerrada(o)) return; (o.tp||[]).forEach(t=>{ const q=por.get(t.id_to); if (!q||POSTE.has(q.class)||cabs.has(q.id)||barra.has(q.id)||!cerrada(q)) return; une(o.id,q.id); }); });
-    const al=new Map(), cola=[]; cab.forEach(o=>{ const n=atr(o,608); o.tp.forEach(t=>{ if (n&&LIN.has(t.class)&&!al.has(t.id_to)) { al.set(t.id_to,n); cola.push(t.id_to); } }); }); for (const x of cola) (ady.get(x)||[]).forEach(y=>{ if (!al.has(y)) { al.set(y,al.get(x)); cola.push(y); } });
+    const al=new Map(), num=o=>/^\d+$/.test(atr(o,608)); [cab.filter(num),cab.filter(o=>!num(o))].forEach(tanda=>{ const cola=[]; tanda.forEach(o=>{ const n=atr(o,608); o.tp.forEach(t=>{ if (n&&LIN.has(t.class)&&!al.has(t.id_to)) { al.set(t.id_to,n); cola.push(t.id_to); } }); }); for (const x of cola) (ady.get(x)||[]).forEach(y=>{ if (!al.has(y)) { al.set(y,al.get(x)); cola.push(y); } }); });
     return al;
 }
 function detectar(lin, al) {
